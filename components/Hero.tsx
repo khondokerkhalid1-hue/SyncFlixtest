@@ -17,9 +17,10 @@ export default function Hero() {
             Open a room, send the link, and watch anime, movies and series in sync with your friends.
             Everyone plays the video on their own device, so nobody has to share a screen.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link href="/rooms/new" className={`${primaryBtn} px-7 py-3.5 text-base`}>Create a Room</Link>
             <Link href="/rooms" className={`${outlineBtn} px-7 py-3.5 text-base`}>Explore Rooms</Link>
+            <Link href="/reviews" className={`${outlineBtn} px-7 py-3.5 text-base`}>Reviews</Link>
           </div>
           <p className="mt-5 text-sm text-muted">Runs in your browser on Windows, laptops and Android phones.</p>
         </div>
