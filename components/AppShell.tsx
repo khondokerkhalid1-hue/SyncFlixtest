@@ -16,6 +16,7 @@ const nav = [
   { href: '/reviews', label: 'Reviews' },
   { href: '/my-reviews', label: 'My reviews' },
   { href: '/drive', label: 'My videos' },
+  { href: '/play', label: 'Play a file' },
   { href: '/profile', label: 'Profile' },
   { href: '/settings', label: 'Settings' },
 ]

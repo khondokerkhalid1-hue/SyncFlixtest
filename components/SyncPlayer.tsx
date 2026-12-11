@@ -4,6 +4,12 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { getSupabase } from '../lib/supabase'
 import { checkVideoUrl, parseServerTime, planCorrection, targetPosition } from '../lib/sync'
 import { friendlyError, inputClass, outlineBtn, primaryBtn } from '../lib/ui'
+import PlayerTools from './player/PlayerTools'
+import LinkCheck from './player/LinkCheck'
+import { useHls } from './player/useHls'
+import { useContainer } from './player/useContainer'
+import { useMkv } from './player/useMkv'
+import EngineErrorBox from './player/EngineErrorBox'
 
 type Playback = {
   room_id: string
@@ -52,6 +58,12 @@ export default function SyncPlayer({ roomId, canControl, userId }: { roomId: str
   const [clock, setClock] = useState({ current: 0, duration: 0 })
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(1)
+
+  // One player, several engines: the real file type decides (MP4 and WebM natively, HLS with hls.js, MKV with the MKV engine).
+  const videoUrl = state?.video_url ?? null
+  const det = useContainer(videoUrl)
+  const hls = useHls(videoRef, videoUrl, det.engine === 'hls')
+  const mkv = useMkv(videoRef, videoUrl ? { url: videoUrl } : null, det.engine === 'mkv')
 
   // Move this device's video to where the room's state says it should be.
   const syncVideo = useCallback((hard: boolean) => {
@@ -264,7 +276,7 @@ export default function SyncPlayer({ roomId, canControl, userId }: { roomId: str
           <video
             key={state!.video_url!}
             ref={videoRef}
-            src={state!.video_url!}
+            src={det.nativeSrc}
             className="h-full w-full"
             controls={canControl}
             playsInline
@@ -302,7 +314,23 @@ export default function SyncPlayer({ roomId, canControl, userId }: { roomId: str
         )}
       </div>
 
-      {videoError && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{videoError}</p>}
+      {hasVideo && <PlayerTools
+          videoRef={videoRef}
+          resetKey={state?.video_url}
+          signedIn
+          showSpeed={false}
+          levels={hls.levels}
+          audio={det.engine === 'mkv' ? mkv.audio.map((a) => ({ index: a.track, name: a.label, disabled: !a.playable })) : hls.audio}
+          audioValue={det.engine === 'mkv' ? mkv.selectedAudio : undefined}
+          onQuality={hls.setQuality}
+          onAudio={det.engine === 'mkv' ? mkv.setAudio : hls.setAudioTrack}
+          embedded={det.engine === 'mkv' ? mkv.subtitles : []}
+          notice={det.engine === 'mkv' ? mkv.notice : ''}
+        />}
+
+      {det.engine === 'mkv' && mkv.error && <EngineErrorBox error={mkv.error} offerLocal={mkv.error.code !== 'decode'} />}
+
+      {((det.engine === 'native' && videoError) || hls.error) && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{det.engine === 'native' ? videoError || hls.error : hls.error}</p>}
 
       {hasVideo && !canControl && (
         <div className="mt-3 rounded-2xl border border-line bg-card p-3">
@@ -337,9 +365,12 @@ export default function SyncPlayer({ roomId, canControl, userId }: { roomId: str
               <input id="video-title" className={`${inputClass} !mt-0`} value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Title (optional)" maxLength={100} />
             </div>
           </div>
-          <button type="submit" className={primaryBtn}>Set video</button>
+          <div className="flex flex-wrap items-start gap-3">
+            <button type="submit" className={primaryBtn}>Set video</button>
+            <LinkCheck url={urlInput} />
+          </div>
           <p className="text-xs text-muted">
-            Use a direct link to a video file (.mp4 or .webm) that you have the right to use. YouTube, Netflix and other streaming
+            Use a direct link to a video file (.mp4 or .webm) or a streaming playlist (.m3u8) that you have the right to use. YouTube, Netflix and other streaming
             sites do not work here. For a Google Drive video, create a link in My videos and paste its video file link.
           </p>
         </form>

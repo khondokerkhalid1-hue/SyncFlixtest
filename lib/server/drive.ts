@@ -15,7 +15,7 @@ export type FileMeta = {
   copyRequiresWriterPermission: boolean
 }
 
-export const ALLOWED_MIME = ['video/mp4', 'video/webm']
+export const ALLOWED_MIME = ['video/mp4', 'video/webm', 'video/x-matroska']
 const FILE_ID = /^[A-Za-z0-9_-]{10,128}$/
 export const isValidFileId = (id: unknown): id is string => typeof id === 'string' && FILE_ID.test(id)
 
@@ -131,7 +131,10 @@ export async function getFileMeta(id: string, auth: DriveAuth, signal?: AbortSig
 export function validateVideo(meta: FileMeta): void {
   if (meta.trashed) throw new AppError(404, 'file_not_found', 'This file is in the Google Drive trash.')
   if (!ALLOWED_MIME.includes(meta.mimeType)) {
-    throw new AppError(415, 'unsupported_type', `This file type (${meta.mimeType.slice(0, 60) || 'unknown'}) is not supported. Use an MP4 or WebM video.`)
+    const hint = meta.mimeType.startsWith('video/')
+      ? ' Browsers cannot play this format. Convert it to MP4 on your own computer (free): ffmpeg -i input.avi -c:v libx264 -c:a aac output.mp4'
+      : ' Use an MP4, WebM or MKV video.'
+    throw new AppError(415, 'unsupported_type', `This file type (${meta.mimeType.slice(0, 60) || 'unknown'}) is not supported.${hint}`)
   }
   if (meta.canDownload === false || meta.copyRequiresWriterPermission) {
     throw new AppError(403, 'download_disabled', 'The owner turned off downloading for this file, so it cannot be streamed.')

@@ -37,6 +37,7 @@ export type DriveLinkRow = {
   mime_type: string
   size_bytes: number
   thumbnail_url: string | null
+  visibility: 'unlisted' | 'private'
   status: 'active' | 'revoked'
   last_error: string | null
   created_at: string

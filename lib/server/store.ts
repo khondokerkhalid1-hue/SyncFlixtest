@@ -13,12 +13,13 @@ export type LinkRow = {
   size_bytes: number
   thumbnail_url: string | null
   rights_confirmed: boolean
+  visibility: 'unlisted' | 'private'
   status: 'active' | 'revoked'
   last_error: string | null
   created_at: string
 }
 
-export type NewLink = Pick<LinkRow, 'owner_id' | 'token' | 'source' | 'drive_file_id' | 'title' | 'mime_type' | 'size_bytes' | 'thumbnail_url'>
+export type NewLink = Pick<LinkRow, 'owner_id' | 'token' | 'source' | 'drive_file_id' | 'title' | 'mime_type' | 'size_bytes' | 'thumbnail_url' | 'visibility'>
 
 export type ConnectionRow = {
   user_id: string
@@ -39,6 +40,7 @@ export interface Store {
   updateAccessToken(userId: string, enc: string, expiresAt: string): Promise<void>
   deleteConnection(userId: string): Promise<void>
   hitRateLimit(key: string, max: number, windowSeconds: number): Promise<boolean>
+  createMediaReport(r: { token: string; reporterId: string | null; reason: string; description: string }): Promise<void>
   createReviewTitle(input: ReviewTitleInput): Promise<{ id: string; created: boolean }>
   refreshReviewTitle(input: Omit<ReviewTitleInput, 'userId' | 'category'>): Promise<void>
 }
@@ -108,6 +110,13 @@ export function supabaseStore(): Store {
     async deleteConnection(userId) {
       const { error } = await db.from('drive_connections').delete().eq('user_id', userId)
       if (error) throw dbError(error)
+    },
+    async createMediaReport(r) {
+      const { error } = await db.rpc('create_media_report', { p_token: r.token, p_reporter: r.reporterId, p_reason: r.reason, p_description: r.description })
+      if (error) {
+        if (/not found/i.test(error.message)) throw new AppError(404, 'not_available', 'This video link is not available.')
+        throw dbError(error)
+      }
     },
     async createReviewTitle(i) {
       const { data, error } = await db.rpc('create_review_title', {

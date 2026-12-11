@@ -8,7 +8,7 @@ import type { LinkRow, Store } from './store'
 
 export const MAX_LINKS_PER_USER = 50
 
-export type CreateInput = { source: unknown; url?: unknown; fileId?: unknown; rightsConfirmed: unknown }
+export type CreateInput = { source: unknown; url?: unknown; fileId?: unknown; rightsConfirmed: unknown; visibility?: unknown }
 
 // Checks the file with Google first. A link is only created when the file really can be streamed.
 export async function createLink(store: Store, userId: string, input: CreateInput): Promise<LinkRow> {
@@ -19,6 +19,9 @@ export async function createLink(store: Store, userId: string, input: CreateInpu
   if ((await store.countLinks(userId)) >= MAX_LINKS_PER_USER) {
     throw new AppError(409, 'too_many_links', `You can have up to ${MAX_LINKS_PER_USER} links. Delete some first.`)
   }
+
+  if (input.visibility !== undefined && input.visibility !== 'private' && input.visibility !== 'unlisted') throw bad('Choose who can watch: only you, or anyone with the link.')
+  const visibility = input.visibility === 'unlisted' ? 'unlisted' : 'private' // private unless the person chose otherwise
 
   let fileId: string
   let auth: DriveAuth
@@ -47,6 +50,7 @@ export async function createLink(store: Store, userId: string, input: CreateInpu
     mime_type: meta.mimeType,
     size_bytes: meta.size,
     thumbnail_url: meta.thumbnailLink,
+    visibility,
   })
 }
 
@@ -59,6 +63,7 @@ export const publicLink = (row: LinkRow) => ({
   size_bytes: row.size_bytes,
   thumbnail_url: row.thumbnail_url,
   created_at: row.created_at,
+  visibility: row.visibility,
   watch_path: `/watch/${row.token}`,
   stream_path: `/api/v/${row.token}/stream`,
 })

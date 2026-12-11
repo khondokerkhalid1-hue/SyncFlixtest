@@ -45,3 +45,13 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex')
+
+// Private videos are watched through addresses that carry a signature and an expiry time.
+// Only the owner can ask for one (after logging in), and it stops working after 12 hours.
+export const STREAM_SIG_TTL_SECONDS = 12 * 3600
+export const signStream = (token: string, exp: number) => crypto.createHmac('sha256', derive('stream')).update(`${token}.${exp}`).digest('base64url')
+
+export function verifyStream(token: string, exp: string | null, sig: string | null): boolean {
+  if (!exp || !sig || !/^\d{9,12}$/.test(exp) || Number(exp) < Date.now() / 1000) return false
+  return safeEqual(sig, signStream(token, Number(exp)))
+}

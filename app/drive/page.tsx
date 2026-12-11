@@ -6,10 +6,11 @@ import { getSupabase } from '../../lib/supabase'
 import { api, ApiFailure, formatBytes } from '../../lib/drive-client'
 import { pickVideo } from '../../lib/picker'
 import { dangerBtn, inputClass, outlineBtn, primaryBtn } from '../../lib/ui'
+import LinkCheck from '../../components/player/LinkCheck'
 import type { DriveLinkRow } from '../../lib/types'
 
 type Status = { features: { publicLinks: boolean; oauth: boolean }; connected: boolean; picker: { apiKey: string; appId: string } }
-type Created = { title: string; watch_path: string; stream_path: string }
+type Created = { title: string; watch_path: string; stream_path: string; visibility: 'private' | 'unlisted' }
 
 const problemText: Record<string, string> = {
   file_not_found: 'The file was deleted, moved, or is no longer shared.',
@@ -43,11 +44,13 @@ function DriveView() {
   const [notice, setNotice] = useState('')
   const [created, setCreated] = useState<Created | null>(null)
   const [copied, setCopied] = useState('')
+  const [checkUrl, setCheckUrl] = useState('')
+  const [visibility, setVisibility] = useState<'private' | 'unlisted'>('private')
 
   const loadLinks = useCallback(async () => {
     const { data } = await getSupabase()!
       .from('drive_links')
-      .select('id, token, source, title, mime_type, size_bytes, thumbnail_url, status, last_error, created_at')
+      .select('id, token, source, title, mime_type, size_bytes, thumbnail_url, visibility, status, last_error, created_at')
       .order('created_at', { ascending: false })
     setLinks((data ?? []) as DriveLinkRow[])
   }, [])
@@ -84,7 +87,7 @@ function DriveView() {
     e.preventDefault()
     if (!url.trim()) return setError('Paste a Google Drive link first.')
     if (!rights1) return setError('Please confirm that you own this video or have permission to share it.')
-    if (await createFrom({ source: 'public_link', url: url.trim(), rightsConfirmed: true }, 'paste')) setUrl('')
+    if (await createFrom({ source: 'public_link', url: url.trim(), rightsConfirmed: true, visibility }, 'paste')) setUrl('')
   }
 
   async function connect() {
@@ -108,7 +111,7 @@ function DriveView() {
     try {
       const { accessToken } = await api<{ accessToken: string }>('/api/drive/oauth/picker-token', { method: 'POST' })
       const doc = await pickVideo({ token: accessToken, apiKey: status.picker.apiKey, appId: status.picker.appId })
-      if (doc) await createFrom({ source: 'oauth', fileId: doc.id, rightsConfirmed: true }, 'pick')
+      if (doc) await createFrom({ source: 'oauth', fileId: doc.id, rightsConfirmed: true, visibility }, 'pick')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open Google Drive.')
     } finally {
@@ -135,6 +138,12 @@ function DriveView() {
     if (created && created.watch_path.endsWith(link.token)) setCreated(null)
   }
 
+  async function setVis(link: DriveLinkRow, v: 'private' | 'unlisted') {
+    const { error: err } = await getSupabase()!.rpc('set_link_visibility', { p_link: link.id, p_visibility: v })
+    if (err) return setError('Could not change who can watch. Please try again.')
+    setLinks((prev) => (prev ?? []).map((l) => (l.id === link.id ? { ...l, visibility: v } : l)))
+  }
+
   async function copy(path: string, label: string) {
     try {
       await navigator.clipboard.writeText(window.location.origin + path)
@@ -158,7 +167,25 @@ function DriveView() {
       {error && <p role="alert" className={`mt-5 ${errorClass}`}>{error}</p>}
       {notice && <p role="status" className={`mt-5 ${okClass}`}>{notice}</p>}
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
+      <fieldset className="mt-8 rounded-2xl border border-line bg-card p-5">
+        <legend className="px-2 text-sm font-semibold">Who can watch the new link?</legend>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {([
+            { value: 'private', title: 'Only me (Private)', text: 'Only you can watch it, on its watch page while logged in. It cannot be used in a watch room.' },
+            { value: 'unlisted', title: 'Anyone with the link', text: 'Needed for watch rooms and for sharing. Anyone who gets the secret link can watch.' },
+          ] as const).map((o) => (
+            <label key={o.value} className="cursor-pointer" aria-label={`${o.title}. ${o.text}`}>
+              <input type="radio" name="visibility" value={o.value} checked={visibility === o.value} onChange={() => setVisibility(o.value)} className="peer sr-only" />
+              <span className={`block rounded-xl border p-3 text-sm peer-focus-visible:ring-2 peer-focus-visible:ring-primary ${visibility === o.value ? 'border-primary bg-primary/10' : 'border-line bg-surface'}`}>
+                <span className="block font-semibold">{o.title}</span>
+                <span className="mt-0.5 block text-xs text-muted">{o.text}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
         <section className="rounded-2xl border border-line bg-card p-6" aria-labelledby="m1">
           <h2 id="m1" className="text-lg font-bold">Paste a Google Drive link</h2>
           <p className="mt-2 text-sm text-muted">In Google Drive, share the video as &quot;Anyone with the link&quot; (Viewer), then paste its link here. Downloading must be allowed.</p>
@@ -191,13 +218,27 @@ function DriveView() {
         </section>
       </div>
 
+      <section className="mt-6 rounded-2xl border border-line bg-card p-6" aria-labelledby="m3">
+        <h2 id="m3" className="text-lg font-bold">Check a direct video link</h2>
+        <p className="mt-2 text-sm text-muted">Paste a link to a video file (.mp4, .webm) or a streaming playlist (.m3u8). SyncFlix checks that it is public, is really a video, and whether seeking works. Then paste it into a room.</p>
+        <div className="mt-4 space-y-3">
+          <label htmlFor="check-url" className="sr-only">Direct video link</label>
+          <input id="check-url" className={`${inputClass} !mt-0`} value={checkUrl} onChange={(e) => setCheckUrl(e.target.value)} placeholder="https://example.com/video.mp4" inputMode="url" />
+          <LinkCheck url={checkUrl} />
+        </div>
+      </section>
+
       {created && (
         <section className="mt-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6" aria-label="New link">
           <h2 className="font-bold">Link created: {created.title}</h2>
-          <p className="mt-2 text-sm text-muted">To watch with friends, open a room and paste the video file link into &quot;Set video&quot; or the queue.</p>
+          {created.visibility === 'private' ? (
+            <p className="mt-2 text-sm text-muted">This link is private. Open Preview while logged in to watch it. To use it in a watch room, change it to &quot;Anyone with the link&quot; below.</p>
+          ) : (
+            <p className="mt-2 text-sm text-muted">To watch with friends, open a room and paste the video file link into &quot;Set video&quot; or the queue.</p>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
-            <button onClick={() => copy(created.stream_path, 'file')} className={outlineBtn}>Copy video file link</button>
-            <button onClick={() => copy(created.watch_path, 'watch')} className={outlineBtn}>Copy watch page link</button>
+            {created.visibility === 'unlisted' && <button onClick={() => copy(created.stream_path, 'file')} className={outlineBtn}>Copy video file link</button>}
+            {created.visibility === 'unlisted' && <button onClick={() => copy(created.watch_path, 'watch')} className={outlineBtn}>Copy watch page link</button>}
             <a href={created.watch_path} target="_blank" rel="noopener noreferrer" className={outlineBtn}>Preview</a>
           </div>
         </section>
@@ -230,14 +271,20 @@ function DriveView() {
                     {l.last_error.includes(':') && <span className="text-muted"> Google said: {l.last_error.slice(l.last_error.indexOf(':') + 1)}</span>}
                   </p>
                 )}
+                <p className="mt-1 text-xs"><span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${l.visibility === 'private' ? 'border-line bg-surface text-muted' : 'border-amber-500/40 bg-amber-500/10 text-amber-300'}`}>{l.visibility === 'private' ? 'Private: only you' : 'Anyone with the link'}</span></p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => copy(`/api/v/${l.token}/stream`, 'file')} className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>
-                    {copied === `file/api/v/${l.token}/stream` ? 'Copied' : 'Copy video file link'}
-                  </button>
-                  <button onClick={() => copy(`/watch/${l.token}`, 'watch')} className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>
-                    {copied === `watch/watch/${l.token}` ? 'Copied' : 'Copy watch link'}
-                  </button>
+                  {l.visibility === 'unlisted' && (
+                    <>
+                      <button onClick={() => copy(`/api/v/${l.token}/stream`, 'file')} className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>
+                        {copied === `file/api/v/${l.token}/stream` ? 'Copied' : 'Copy video file link'}
+                      </button>
+                      <button onClick={() => copy(`/watch/${l.token}`, 'watch')} className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>
+                        {copied === `watch/watch/${l.token}` ? 'Copied' : 'Copy watch link'}
+                      </button>
+                    </>
+                  )}
                   <a href={`/watch/${l.token}`} target="_blank" rel="noopener noreferrer" className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>Preview</a>
+                  <button onClick={() => setVis(l, l.visibility === 'private' ? 'unlisted' : 'private')} className={`${outlineBtn} !px-3 !py-1.5 !text-xs`}>{l.visibility === 'private' ? 'Allow anyone with the link' : 'Make private'}</button>
                   <button onClick={() => remove(l)} className={`${dangerBtn} !px-3 !py-1.5 !text-xs`}>Delete</button>
                 </div>
               </div>

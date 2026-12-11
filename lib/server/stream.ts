@@ -1,6 +1,6 @@
 import 'server-only'
 import { AppError, errorResponse, jsonError, jsonOk } from './errors'
-import { sha256 } from './crypto'
+import { sha256, verifyStream } from './crypto'
 import { getFileMeta, openRange, probeRange, validateVideo, type DriveAuth } from './drive'
 import { clientIp, limit } from './request'
 import { planRange } from './range'
@@ -27,6 +27,12 @@ async function findLink(req: Request, token: string, deps: StreamDeps, perIp: nu
   await limit(deps.store, `stream:tok:${token.slice(0, 16)}`, 3000, 600)
   const link = await deps.store.getLinkByToken(token)
   if (!link || link.status !== 'active') throw notAvailable()
+  if (link.visibility === 'private') {
+    const q = new URL(req.url).searchParams
+    if (!verifyStream(token, q.get('e'), q.get('s'))) {
+      throw new AppError(403, 'private', 'This video is private. Only its owner can watch it, after logging in.')
+    }
+  }
   return link
 }
 

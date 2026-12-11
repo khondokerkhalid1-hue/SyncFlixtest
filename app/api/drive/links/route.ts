@@ -17,6 +17,7 @@ export async function POST(req: Request) {
       url: body.url,
       fileId: body.fileId,
       rightsConfirmed: body.rightsConfirmed,
+      visibility: body.visibility,
     })
     return jsonOk({ link: publicLink(row) }, 201)
   } catch (e) {

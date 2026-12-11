@@ -32,9 +32,15 @@ Setup: run `supabase/migrations/part7_drive_links.sql` in Supabase, then fill in
 
 Honest limits: Google Drive is not a video CDN. Google can throttle popular files ("too many views"), and every viewer's video passes through the server, so hosting plan bandwidth applies. Only MP4 and WebM files are accepted, and whether a given MP4 plays depends on the browser's codec support.
 
+## Player tools
+
+Room player and watch page: HLS (.m3u8) with quality and audio choices, subtitles from a file or link (.srt, .vtt) with timing adjustment, picture-in-picture, and on the watch page also speed, keyboard shortcuts and resume. Direct links can be checked first (public address only, real video bytes, seeking). Videos can be reported; admins (set `is_admin` in the profiles table) remove links at /admin. Video links are Private (owner only, signed expiring address) or Anyone with the link (needed for watch rooms).
+
+MKV cannot be played by browsers. `tools/convert-mkv-to-mp4.bat` converts your own MKV files to MP4 on your own Windows PC (needs FFmpeg). There is no server-side transcoding.
+
 ## What is not included
 
-Photo avatars, account deletion, chat moderation, queue reordering, voice chat, friends, direct messages, video uploads. Only direct https video links (.mp4, .webm) are supported. Protected or streaming sites will not work.
+Photo avatars, account deletion, chat moderation, queue reordering, voice chat, friends, direct messages, video uploads, server-side FFmpeg transcoding, TeraBox links. Only direct https video links (.mp4, .webm) are supported. Protected or streaming sites will not work.
 
 ## Limits to know
 
