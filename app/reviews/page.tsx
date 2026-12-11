@@ -46,7 +46,7 @@ function Home() {
       <Section key={`recent-${filter}`} title="Recently added" sort="recent" category={filter} />
       <Section key={`voted-${filter}`} title="Most voted" sort="most_voted" category={filter} />
       <Section key={`top-${filter}`} title="Top rated" note="Only titles with at least 3 votes, so one vote cannot take the top spot." sort="top_rated" category={filter} />
-      <Section key={`must-${filter}`} title="Community must-watch" note="Titles whose community verdict is Awesome / Must Watch or Watch Before You Die." sort="must_watch" category={filter} />
+      <Section key={`must-${filter}`} title="Community must-watch" note="Titles whose community verdict is Awesome / Must Watch or Supreme / Do Not Miss." sort="must_watch" category={filter} />
     </>
   )
 }
