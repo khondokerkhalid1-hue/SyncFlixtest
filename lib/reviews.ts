@@ -32,8 +32,8 @@ export const TIERS = [
   },
   {
     tier: 4,
-    name: 'Watch Before You Die',
-    meaning: 'An exceptional, must-experience title.',
+    name: 'Supreme / Do Not Miss',
+    meaning: 'Supreme. A must-experience title: do not miss it.',
     badge: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
     bar: 'bg-amber-400',
     ring: 'border-amber-400 bg-amber-400/10',
