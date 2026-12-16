@@ -8,6 +8,7 @@ import PlayerTools from './player/PlayerTools'
 import LinkCheck from './player/LinkCheck'
 import { useHls } from './player/useHls'
 import { useContainer } from './player/useContainer'
+import { PROBLEM_TEXT } from '../lib/player/detect'
 import { useMkv } from './player/useMkv'
 import EngineErrorBox from './player/EngineErrorBox'
 
@@ -328,9 +329,11 @@ export default function SyncPlayer({ roomId, canControl, userId }: { roomId: str
           notice={det.engine === 'mkv' ? mkv.notice : ''}
         />}
 
+      {det.problem && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{PROBLEM_TEXT[det.problem]}</p>}
+
       {det.engine === 'mkv' && mkv.error && <EngineErrorBox error={mkv.error} offerLocal={mkv.error.code !== 'decode'} />}
 
-      {((det.engine === 'native' && videoError) || hls.error) && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{det.engine === 'native' ? videoError || hls.error : hls.error}</p>}
+      {(((det.engine === 'native' || det.tryNative) && videoError) || hls.error) && <p role="alert" className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{det.engine === 'native' || det.tryNative ? videoError || hls.error : hls.error}</p>}
 
       {hasVideo && !canControl && (
         <div className="mt-3 rounded-2xl border border-line bg-card p-3">

@@ -5,6 +5,7 @@ import AppShell from '../../components/AppShell'
 import Avatar from '../../components/Avatar'
 import { useAuth } from '../../components/AuthProvider'
 import { getSupabase } from '../../lib/supabase'
+import ProfileCard from '../../components/rewards/ProfileCard'
 import { friendlyError, inputClass, primaryBtn } from '../../lib/ui'
 
 const COLORS = [
@@ -102,6 +103,7 @@ export default function ProfilePage() {
   return (
     <AppShell>
       <ProfileForm />
+      <ProfileCard />
     </AppShell>
   )
 }

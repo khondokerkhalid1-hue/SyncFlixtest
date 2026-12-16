@@ -21,6 +21,14 @@ export default function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // A friend's invite link (?ref=CODE): remember the code so it can be applied after the first login.
+  useEffect(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get('ref')
+      if (ref && /^[A-Za-z0-9]{4,12}$/.test(ref)) localStorage.setItem('syncflix_ref', ref.toUpperCase())
+    } catch {}
+  }, [])
+
   useEffect(() => {
     if (!user) return
     let next = '/dashboard'

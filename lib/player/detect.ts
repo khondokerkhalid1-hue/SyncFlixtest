@@ -3,7 +3,8 @@
 
 export type Container = 'mp4' | 'webm' | 'mkv' | 'hls' | 'html' | 'unknown'
 export type Engine = 'native' | 'hls' | 'mkv' | 'none'
-export type Detection = { container: Container; via: 'signature' | 'mime' | 'extension' | 'none' }
+export type LinkProblem = 'private' | 'not_found' | 'refused' | 'busy' | 'server'
+export type Detection = { container: Container; via: 'signature' | 'mime' | 'extension' | 'none'; problem?: LinkProblem }
 
 const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, Math.min(to, b.length)))
 
@@ -73,9 +74,30 @@ export async function detectUrl(url: string, signal?: AbortSignal): Promise<Dete
       const buf = new Uint8Array(await res.arrayBuffer()).subarray(0, 4096) // a server that ignores Range sends more; only the start matters
       return detectBytes(buf, res.headers.get('content-type'), url)
     }
+    // The server answered with an error. SyncFlix's own links explain themselves in JSON.
+    let code = ''
+    try {
+      code = (await res.json())?.error?.code ?? ''
+    } catch {}
+    const problem: LinkProblem =
+      code === 'private' ? 'private'
+      : res.status === 404 || res.status === 410 || code === 'not_available' ? 'not_found'
+      : res.status === 401 || res.status === 403 ? 'refused'
+      : res.status === 429 ? 'busy'
+      : 'server'
+    return { container: 'unknown', via: 'none', problem }
   } catch {
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError')
   }
+  // Could not look (for example another website does not allow it): go by the name.
   const e = containerFromName(url)
   return e ? { container: e, via: 'extension' } : { container: 'unknown', via: 'none' }
+}
+
+export const PROBLEM_TEXT: Record<LinkProblem, string> = {
+  private: 'This video link is private, so only its owner can watch it. Open "My videos", choose "Allow anyone with the link" for it, then use its video file link again.',
+  not_found: 'This video link was not found. It may have been deleted or switched off.',
+  refused: 'The server refused access to this video. It may be private or protected by a login.',
+  busy: 'Too many requests were made to this video. Wait a minute and try again.',
+  server: 'The server had a problem with this video link. Try again in a moment.',
 }

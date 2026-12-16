@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import Logo from './Logo'
 import Avatar from './Avatar'
 import { useAuth } from './AuthProvider'
+import CoinPill from './rewards/CoinPill'
 import { outlineBtn } from '../lib/ui'
 
 const nav = [
@@ -17,6 +18,7 @@ const nav = [
   { href: '/my-reviews', label: 'My reviews' },
   { href: '/drive', label: 'My videos' },
   { href: '/play', label: 'Play a file' },
+  { href: '/rewards', label: 'Rewards' },
   { href: '/profile', label: 'Profile' },
   { href: '/settings', label: 'Settings' },
 ]
@@ -52,6 +54,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <Logo />
           </Link>
           <div className="flex items-center gap-3">
+            <CoinPill />
             <Avatar name={name} color={profile?.avatar_color ?? '#7C3AED'} />
             <span className="hidden text-sm font-medium sm:inline">{name}</span>
             <button onClick={signOut} className={`${outlineBtn} !px-4 !py-2`}>Log out</button>

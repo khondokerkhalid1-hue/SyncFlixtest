@@ -56,7 +56,7 @@ ctx.onmessage = async (ev: MessageEvent<In>) => {
     if (m.type === 'open') {
       source = m.file ? new FileSource(m.file) : new HttpRangeSource(m.url!)
       // HttpRangeSource learns the file size from the first answer
-      session = await RemuxSession.open(source)
+      session = await RemuxSession.open(source, m.file ? 1024 * 1024 : 8 * 1024 * 1024)
       ctx.postMessage({ type: 'opened', tracks: session.tracks, durationSec: session.info.durationSec, size: source.size })
     } else if (m.type === 'start') {
       const prep = session!.prepare(m.audioTrack)

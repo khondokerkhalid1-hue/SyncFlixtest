@@ -66,6 +66,8 @@ function AdminView() {
       <p className="mt-2 max-w-2xl text-muted">Review reports and remove video links. Removing a link stops it working at once; the original file in Google Drive is never touched.</p>
       {error && <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
 
+      <p className="mt-3 text-sm"><a href="/admin/rewards" className="underline underline-offset-2">Rewards admin (coins, shop, missions)</a></p>
+
       <div className="mt-6 flex gap-2" role="tablist" aria-label="Admin sections">
         {(['reports', 'links'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${tab === t ? 'border-primary bg-primary text-white' : 'border-line bg-card text-muted'}`}>
